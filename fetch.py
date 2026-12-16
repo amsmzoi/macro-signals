@@ -11,6 +11,7 @@ data/raw.csv (날짜, ID, 값) 한 파일에 쌓는다.
 
 import csv
 import json
+import os
 import time
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -37,14 +38,14 @@ def log(msg):
         print(line.encode("ascii", "replace").decode(), flush=True)
 
 
-def get(url, tries=3):
+def get(url, tries=2, timeout=25):
     # FRED는 브라우저처럼 꾸민 요청을 느리게 처리해서, FRED에만 단순한 이름을 쓴다
-    ua = "macro-signals/1.0" if "fred.stlouisfed.org" in url else UA
+    ua = "macro-signals/1.0" if "stlouisfed.org" in url else UA
     last = None
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": ua})
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8")
         except Exception as e:  # 네트워크가 잠깐 끊길 때 대비
             last = e
@@ -52,14 +53,36 @@ def get(url, tries=3):
     raise last
 
 
+FRED_KEY = os.environ.get("FRED_API_KEY", "").strip()
+fred_fail_streak = 0
+
+
 def fred(series, scale):
-    text = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={START}")
-    rows = list(csv.reader(text.splitlines()))[1:]
-    out = {}
-    for d, v in rows:
-        if v not in (".", ""):
-            out[d] = round(float(v) * scale, 6)
-    return out
+    """FRED_API_KEY가 있으면 공식 API, 없으면 키 없는 CSV 주소로 받는다.
+    연속 2번 실패하면 나머지 FRED 지표는 건너뛴다(막힌 곳에서 오래 기다리지 않으려고)."""
+    global fred_fail_streak
+    if fred_fail_streak >= 2:
+        raise RuntimeError("FRED 접속이 막혀 건너뜀")
+    t0 = time.time()
+    try:
+        out = {}
+        if FRED_KEY:
+            d = json.loads(get("https://api.stlouisfed.org/fred/series/observations"
+                               f"?series_id={series}&api_key={FRED_KEY}&file_type=json&observation_start={START}"))
+            for o in d["observations"]:
+                if o["value"] not in (".", ""):
+                    out[o["date"]] = round(float(o["value"]) * scale, 6)
+        else:
+            text = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={START}")
+            for d, v in list(csv.reader(text.splitlines()))[1:]:
+                if v not in (".", ""):
+                    out[d] = round(float(v) * scale, 6)
+        fred_fail_streak = 0
+        log(f"FRED {series} {len(out)}개 {time.time() - t0:.1f}초 ({'API 키' if FRED_KEY else 'CSV'})")
+        return out
+    except Exception:
+        fred_fail_streak += 1
+        raise
 
 
 def yahoo(ticker):
