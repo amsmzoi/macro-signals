@@ -1,0 +1,43 @@
+# 매일 아침 거시지표를 받고 신호를 판정하는 자동 작업
+# - 한국 시간 평일(월~금) 07:30에 돈다. GitHub 사정으로 몇 분~수십 분 늦을 수 있어 09:15에 한 번 더 돈다.
+# - Actions 탭에서 "Run workflow" 버튼으로 바로 돌릴 수도 있다.
+name: 지표 업데이트
+
+on:
+  schedule:
+    - cron: "30 22 * * 0-4"   # 한국 월~금 07:30
+    - cron: "15 0 * * 1-5"    # 한국 월~금 09:15 (앞의 실행을 건너뛸 때 대비)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 지표 받기
+        run: python fetch.py
+
+      - name: 신호 판정
+        env:
+          TZ: Asia/Seoul
+        run: python judge.py
+
+      - name: 결과 저장 (커밋)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet || git commit -m "지표 업데이트 $(TZ=Asia/Seoul date +%Y-%m-%d)"
+          git push

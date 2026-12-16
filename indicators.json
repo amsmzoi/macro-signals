@@ -1,0 +1,47 @@
+{
+  "_설명": "지표목록. layer 순서가 보고서 순서다. source: fred(FRED 무료 CSV), yahoo(야후 일별 종가), nyfed(뉴욕연은 API), derived(다른 지표로 계산). scale은 받은 값에 곱하는 수(단위를 맞추려고).",
+  "layers": ["배관", "조달", "금리", "신용", "달러", "은행·실물", "심리"],
+  "indicators": [
+    {"id": "WALCL", "name": "연준 대차대조표", "layer": "배관", "freq": "주(수)", "source": "fred", "src": "WALCL", "unit": "B$", "scale": 0.001},
+    {"id": "WRBWFRBL", "name": "은행 지급준비금", "layer": "배관", "freq": "주(수)", "source": "fred", "src": "WRBWFRBL", "unit": "B$", "scale": 0.001},
+    {"id": "WTREGEN", "name": "TGA(재무부 통장)", "layer": "배관", "freq": "주(수)", "source": "fred", "src": "WTREGEN", "unit": "B$", "scale": 0.001},
+    {"id": "RRPONTSYD", "name": "역레포(RRP)", "layer": "배관", "freq": "일", "source": "fred", "src": "RRPONTSYD", "unit": "B$", "scale": 1},
+    {"id": "M2SL", "name": "M2", "layer": "배관", "freq": "월", "source": "fred", "src": "M2SL", "unit": "B$", "scale": 1},
+    {"id": "WRMFNS", "name": "개인형 MMF (늦게 공표)", "layer": "배관", "freq": "주", "source": "fred", "src": "WRMFNS", "unit": "B$", "scale": 1},
+
+    {"id": "SOFR", "name": "SOFR", "layer": "조달", "freq": "일", "source": "fred", "src": "SOFR", "unit": "%", "scale": 1},
+    {"id": "IORB", "name": "IORB(지급준비금 이자)", "layer": "조달", "freq": "일", "source": "fred", "src": "IORB", "unit": "%", "scale": 1},
+    {"id": "SOFR_IORB", "name": "SOFR−IORB", "layer": "조달", "freq": "일", "source": "derived", "unit": "bp"},
+    {"id": "SOFR_P75_25", "name": "SOFR 75−25 분위 차이", "layer": "조달", "freq": "일", "source": "nyfed", "src": "sofr_pct", "unit": "bp"},
+    {"id": "SRF", "name": "상설 레포(SRF) 이용액", "layer": "조달", "freq": "일", "source": "nyfed", "src": "srf", "unit": "B$"},
+
+    {"id": "DGS2", "name": "미국 2년물", "layer": "금리", "freq": "일", "source": "fred", "src": "DGS2", "unit": "%", "scale": 1},
+    {"id": "DGS10", "name": "미국 10년물", "layer": "금리", "freq": "일", "source": "fred", "src": "DGS10", "unit": "%", "scale": 1},
+    {"id": "T10Y2Y", "name": "10년−2년 차이", "layer": "금리", "freq": "일", "source": "fred", "src": "T10Y2Y", "unit": "%p", "scale": 1},
+    {"id": "DFII10", "name": "10년 실질금리", "layer": "금리", "freq": "일", "source": "fred", "src": "DFII10", "unit": "%", "scale": 1},
+    {"id": "MOVE", "name": "MOVE(국채 변동성)", "layer": "금리", "freq": "일", "source": "yahoo", "src": "^MOVE", "unit": "pt", "scale": 1},
+
+    {"id": "IG", "name": "우량 회사채 스프레드", "layer": "신용", "freq": "일", "source": "fred", "src": "BAMLC0A0CM", "unit": "%", "scale": 1},
+    {"id": "HY", "name": "하이일드 스프레드", "layer": "신용", "freq": "일", "source": "fred", "src": "BAMLH0A0HYM2", "unit": "%", "scale": 1},
+    {"id": "CCC", "name": "CCC 스프레드", "layer": "신용", "freq": "일", "source": "fred", "src": "BAMLH0A3HYC", "unit": "%", "scale": 1},
+
+    {"id": "DTWEXBGS", "name": "넓은 달러지수", "layer": "달러", "freq": "일", "source": "fred", "src": "DTWEXBGS", "unit": "pt", "scale": 1},
+    {"id": "DXY", "name": "달러인덱스(DXY)", "layer": "달러", "freq": "일", "source": "yahoo", "src": "DX-Y.NYB", "unit": "pt", "scale": 1},
+    {"id": "USDKRW", "name": "원/달러", "layer": "달러", "freq": "일", "source": "yahoo", "src": "KRW=X", "unit": "원", "scale": 1},
+
+    {"id": "NFCI", "name": "시카고연은 금융여건(NFCI)", "layer": "은행·실물", "freq": "주(금)", "source": "fred", "src": "NFCI", "unit": "pt", "scale": 1},
+    {"id": "SLOOS", "name": "SLOOS 대기업 대출기준", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "DRTSCILM", "unit": "%", "scale": 1},
+    {"id": "CRE_DQ", "name": "상업용 부동산 연체율", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "DRCRELEXFACBS", "unit": "%", "scale": 1},
+    {"id": "PROFIT", "name": "기업 이익(이자 완충)", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "A053RC1Q027SBEA", "unit": "B$", "scale": 1},
+
+    {"id": "VIX", "name": "VIX", "layer": "심리", "freq": "일", "source": "fred", "src": "VIXCLS", "unit": "pt", "scale": 1},
+    {"id": "SPX", "name": "S&P500", "layer": "심리", "freq": "일", "source": "yahoo", "src": "^GSPC", "unit": "pt", "scale": 1}
+  ],
+  "manual": [
+    {"name": "크로스커런시 베이시스", "where": "MacroMicro (방향만)", "when": "주 1회"},
+    {"name": "ICI 정부형 MMF", "where": "ici.org 주간 자료", "when": "주 1회(목)"},
+    {"name": "일본 10년물", "where": "일본 재무성·시세표", "when": "주 1회"},
+    {"name": "CNN 공포탐욕지수", "where": "CNN (자동 수집 막힘)", "when": "원할 때"},
+    {"name": "사모신용 4개 (PIK·무수익·환매·한도 인출)", "where": "BDC 분기 공시", "when": "분기"}
+  ]
+}
