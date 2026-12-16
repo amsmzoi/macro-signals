@@ -1,6 +1,7 @@
-# 매일 아침 거시지표를 받고 신호를 판정하는 자동 작업
+# 매일 아침 거시지표를 받고 신호를 판정한 뒤 대시보드 사이트를 다시 띄우는 자동 작업
 # - 한국 시간 평일(월~금) 07:30에 돈다. GitHub 사정으로 몇 분~수십 분 늦을 수 있어 09:15에 한 번 더 돈다.
 # - Actions 탭에서 "Run workflow" 버튼으로 바로 돌릴 수도 있다.
+# - 코드를 고쳐 올리면(push) 데이터는 받지 않고 사이트만 다시 띄운다.
 name: 지표 업데이트
 
 on:
@@ -8,9 +9,13 @@ on:
     - cron: "30 22 * * 0-4"   # 한국 월~금 07:30
     - cron: "15 0 * * 1-5"    # 한국 월~금 09:15 (앞의 실행을 건너뛸 때 대비)
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: update
@@ -19,6 +24,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,19 +35,31 @@ jobs:
           python-version: "3.12"
 
       - name: 지표 받기
+        if: github.event_name != 'push'
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python fetch.py
 
       - name: 신호 판정
+        if: github.event_name != 'push'
         env:
           TZ: Asia/Seoul
         run: python judge.py
 
       - name: 결과 저장 (커밋)
+        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           git diff --cached --quiet || git commit -m "지표 업데이트 $(TZ=Asia/Seoul date +%Y-%m-%d)"
           git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

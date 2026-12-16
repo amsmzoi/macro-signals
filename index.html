@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>거시지표 대시보드</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --border: #e2e2e2;
+  --series-1: #257de0;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --up: #b4332f; --down: #1f6fc4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --border: #2c2c2c;
+    --series-1: #338ced;
+    --up: #f07b78; --down: #6aaef5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 16px 14px 60px; }
+header h1 { font-size: 20px; margin: 4px 0 2px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 14px; }
+.panel h2 { font-size: 16px; margin: 0 0 4px; }
+.panel .hint { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 10px; }
+
+/* 오늘 신호 */
+.sig-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sig { flex: 1 1 140px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.sig .k { font-size: 12px; color: var(--text-secondary); }
+.sig .v { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* 신호 흐름 */
+.tl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.tl { border-collapse: separate; border-spacing: 2px; font-size: 11px; }
+table.tl th { font-weight: 500; color: var(--text-secondary); white-space: nowrap; padding: 0 2px; }
+table.tl th.rowh { text-align: left; position: sticky; left: 0; background: var(--surface-1); padding-right: 8px; color: var(--text-primary); font-size: 12px; }
+table.tl td { min-width: 34px; height: 26px; text-align: center; border-radius: 4px; color: #191919; white-space: nowrap; }
+table.tl td.crit { color: #ffffff; }
+table.tl th.date { writing-mode: vertical-rl; transform: rotate(180deg); height: 44px; font-size: 10.5px; }
+
+/* 컨트롤 */
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; position: sticky; top: 0; z-index: 5;
+  background: var(--surface-0); padding: 8px 0; }
+.seg { flex: none; display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+.seg button { white-space: nowrap; border: 0; background: transparent; color: var(--text-primary); padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+.nav { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.nav a { white-space: nowrap; }
+.controls { flex-wrap: nowrap; overflow: hidden; }
+.nav a { font-size: 13px; color: var(--text-primary); text-decoration: none; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface-1); }
+
+/* 지표 카드 */
+.layer h2 { font-size: 17px; margin: 22px 0 2px; }
+.layer .hint { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 8px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1080px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 8px; position: relative; }
+.card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card .name { font-weight: 700; font-size: 14.5px; }
+.card .freq { font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+.card .val { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.card .val small { font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-left: 4px; }
+.chg { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
+.chip { font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; }
+.chip b { font-weight: 700; }
+.chip .up { color: var(--up); } .chip .down { color: var(--down); } .chip .flat { color: var(--text-secondary); }
+.badge { font-size: 11.5px; border-radius: 6px; padding: 1px 7px; background: var(--text-primary); color: var(--surface-1); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart svg text { font-size: 10.5px; fill: var(--text-secondary); }
+.tip { position: absolute; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 3px 7px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); display: none; }
+details { margin-top: 4px; font-size: 12.5px; }
+details summary { cursor: pointer; color: var(--text-secondary); }
+details table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--grid); padding: 2px 4px; text-align: right; }
+details th:first-child, details td:first-child { text-align: left; }
+
+/* 메모 */
+textarea { width: 100%; min-height: 110px; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; background: var(--surface-0); color: var(--text-primary); }
+.foot { color: var(--text-secondary); font-size: 12px; margin-top: 24px; }
+.err { color: var(--critical); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>거시지표 대시보드</h1>
+    <div class="sub" id="asof">불러오는 중…</div>
+  </header>
+
+  <section class="panel" aria-labelledby="h-today">
+    <h2 id="h-today">오늘 신호</h2>
+    <p class="hint">자동 판정 결과예요. 기준은 임시값이라, 아래 그래프로 직접 확인하고 판단해 주세요.</p>
+    <div class="sig-row" id="today"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-tl">
+    <h2 id="h-tl">신호 흐름 (최근 영업일)</h2>
+    <p class="hint">한 칸이 하루예요. 신호가 언제 바뀌었고 며칠 이어졌는지 봐요. 옆으로 밀면 더 이전 날짜가 보여요.</p>
+    <div class="tl-scroll" id="tlwrap"><table class="tl" id="tl"></table></div>
+  </section>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="그래프 기간">
+      <button data-days="31">1개월</button>
+      <button data-days="92" aria-pressed="true">3개월</button>
+      <button data-days="183">6개월</button>
+      <button data-days="366">1년</button>
+    </div>
+    <nav class="nav" id="nav" aria-label="층 바로가기"></nav>
+  </div>
+
+  <div id="layers"></div>
+
+  <section class="panel" aria-labelledby="h-memo">
+    <h2 id="h-memo">내 해석 메모</h2>
+    <p class="hint">이 기기의 브라우저에만 저장돼요(다른 사람에게 보이지 않아요). 윌클의 해석과 비교할 때 적어 두세요.</p>
+    <textarea id="memo" placeholder="예) 하이일드는 벌어지는데 국채금리는 내려간다 → 나는 ○○라고 본다"></textarea>
+    <div class="sub" id="memo-saved"></div>
+  </section>
+
+  <p class="foot">데이터: FRED(세인트루이스 연은), 뉴욕 연은, Yahoo Finance. 한국 시간 평일 07:30에 자동 갱신. 지표별 마지막 날짜가 다른 것은 발표 주기와 공표 지연 때문이에요. 투자 권유가 아니에요.</p>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+const LAYER_HINT = {
+  "배관": "연준·재무부가 시중에 돈을 얼마나 풀고 거두는지",
+  "조달": "은행·기관이 하루짜리 돈을 빌리는 데 어려움이 있는지",
+  "금리": "돈의 값. 정책금리와 시장금리의 방향",
+  "신용": "기업이 돈을 빌릴 때 국채보다 얼마나 더 내야 하는지",
+  "달러": "달러의 힘과 원화",
+  "은행·실물": "은행 대출의 문과 기업·부동산의 체력 (분기·주간)",
+  "심리": "주식시장의 공포와 가격",
+};
+const SIG_ROWS = [
+  ["금리", {"진정":"good","압력":"warning","급등":"critical"}],
+  ["신용", {"안정":"good","주의":"warning","확대":"critical"}],
+  ["조달", {"정상":"good","경계":"warning","방어":"critical"}],
+  ["배관 위험 조합", null],
+  ["달러 위험 조합", null],
+  ["심리", {"평온":"good","경계":"warning","공포 극단":"critical"}],
+];
+const REF_LINES = { SOFR_IORB: [{y: 5, label: "+5bp(경계 임시선)"}, {y: 0, label: "0"}], T10Y2Y: [{y: 0, label: "0(역전선)"}], SLOOS: [{y: 0, label: "0선"}], NFCI: [{y: 0, label: "0선"}] };
+
+const state = { days: 92, series: {}, conf: null };
+
+function comboLevel(v) { const n = parseInt(String(v).split("/")[0], 10); return n >= 3 ? "critical" : n === 2 ? "warning" : "good"; }
+function levelOf(name, v) {
+  const row = SIG_ROWS.find(r => r[0] === name);
+  if (!row) return null;
+  return row[1] ? (row[1][v] || null) : comboLevel(v);
+}
+const LV_COLOR = { good: "var(--good)", warning: "var(--warning)", serious: "var(--serious)", critical: "var(--critical)" };
+
+function parseCSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+const D = s => new Date(s + "T00:00:00Z");
+const ymd = d => d.toISOString().slice(0, 10);
+const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+function valueOnOrBefore(ser, day) { let v = null; for (const [d, x] of ser) { if (d <= day) v = [d, x]; else break; } return v; }
+function back(ser, days) {
+  if (!ser.length) return null;
+  const t = D(ser[ser.length - 1][0]); t.setUTCDate(t.getUTCDate() - days);
+  return valueOnOrBefore(ser, ymd(t));
+}
+
+function fmtVal(x, unit) {
+  if (x == null) return "-";
+  if (unit === "bp") return (x > 0 ? "+" : "") + x.toFixed(1);
+  if (unit === "%" || unit === "%p") return x.toFixed(2);
+  if (Math.abs(x) >= 1000) return x.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
+  return x.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+}
+function unitLabel(u) { return { "B$": "십억 달러", "%": "%", "%p": "%p", "bp": "bp", "pt": "", "원": "원" }[u] ?? u; }
+function fmtChg(dx, unit) {
+  if (dx == null) return { t: "-", cls: "flat" };
+  let t;
+  if (unit === "%" || unit === "%p") t = `${dx >= 0 ? "+" : ""}${Math.round(dx * 100)}bp`;
+  else if (unit === "bp") t = `${dx >= 0 ? "+" : ""}${dx.toFixed(1)}bp`;
+  else t = `${dx >= 0 ? "+" : ""}${Math.abs(dx) >= 100 ? Math.round(dx).toLocaleString("ko-KR") : dx.toFixed(2)}`;
+  const eps = (unit === "%" || unit === "%p") ? 0.005 : 1e-9;
+  return { t, cls: Math.abs(dx) < eps ? "flat" : dx > 0 ? "up" : "down" };
+}
+
+function renderToday(today) {
+  const el = document.getElementById("today");
+  const keys = ["금리", "신용", "조달", "배관 위험 조합", "달러 위험 조합", "심리", "준비금 기울기", "SLOOS", "NFCI"];
+  el.innerHTML = keys.filter(k => today.signals[k] != null).map(k => {
+    const v = today.signals[k], lv = levelOf(k, v);
+    const dot = lv ? `<span class="dot" style="background:${LV_COLOR[lv]}" aria-hidden="true"></span>` : "";
+    return `<div class="sig"><div class="k">${k}</div><div class="v">${dot}${v}</div></div>`;
+  }).join("");
+  const q = ["질문1 금리 문제", "질문2 기업 신용 문제", "질문3 조달까지 번짐"].map(k => `${k.replace("질문", "Q")}: <b>${today.signals[k]}</b>`).join(" · ");
+  el.insertAdjacentHTML("afterend", `<p class="hint" style="margin:10px 0 0">위기 점검 3질문 — ${q}</p>` +
+    (today.memo && today.memo.length ? `<p class="hint" style="margin:4px 0 0">메모: ${today.memo.join(" · ")}</p>` : ""));
+}
+
+function renderTimeline(hist) {
+  const head = hist[0], rows = hist.slice(1).filter(r => r.length > 1);
+  const recent = rows.slice(-45);
+  const idx = name => head.indexOf(name);
+  let html = `<tr><th class="rowh"></th>${recent.map(r => `<th class="date">${md(r[0])}</th>`).join("")}</tr>`;
+  for (const [name] of SIG_ROWS) {
+    const i = idx(name); if (i < 0) continue;
+    html += `<tr><th class="rowh">${name}</th>` + recent.map(r => {
+      const v = r[i], lv = levelOf(name, v);
+      const short = name.includes("조합") ? v.split("/")[0] + "/" + v.split("/")[1] : v.replace("공포 극단", "극단");
+      return `<td class="${lv === "critical" ? "crit" : ""}" style="background:${lv ? LV_COLOR[lv] : "transparent"}" title="${r[0]} ${name}: ${v}">${short}</td>`;
+    }).join("") + `</tr>`;
+  }
+  document.getElementById("tl").innerHTML = html;
+  const w = document.getElementById("tlwrap"); w.scrollLeft = w.scrollWidth;
+}
+
+function renderLayers() {
+  const conf = state.conf, box = document.getElementById("layers"), nav = document.getElementById("nav");
+  box.innerHTML = ""; nav.innerHTML = "";
+  for (const layer of conf.layers) {
+    const inds = conf.indicators.filter(i => i.layer === layer && (state.series[i.id] || []).length);
+    if (!inds.length) continue;
+    const id = "L-" + layer;
+    nav.insertAdjacentHTML("beforeend", `<a href="#${id}">${layer}</a>`);
+    const sec = document.createElement("section");
+    sec.className = "layer"; sec.id = id;
+    sec.innerHTML = `<h2>${layer}</h2><p class="hint">${LAYER_HINT[layer] || ""}</p><div class="grid"></div>`;
+    box.appendChild(sec);
+    const grid = sec.querySelector(".grid");
+    for (const ind of inds) grid.appendChild(card(ind));
+  }
+  requestAnimationFrame(drawAll);
+}
+
+function periods(ind) {
+  // 일·주 단위 지표는 1주·1달 전, 월·분기 지표는 직전 발표·1년 전과 비교
+  if (ind.freq.startsWith("분기")) return [[80, "직전 분기"], [360, "1년 전"]];
+  if (ind.freq.startsWith("월")) return [[25, "직전 달"], [360, "1년 전"]];
+  return [[7, "1주 전"], [30, "1달 전"]];
+}
+function card(ind) {
+  const ser = state.series[ind.id];
+  const [d, x] = ser[ser.length - 1];
+  const [[n1, l1], [n2, l2]] = periods(ind);
+  const w = back(ser, n1), m = back(ser, n2);
+  const c1 = fmtChg(w ? x - w[1] : null, ind.unit), c2 = fmtChg(m ? x - m[1] : null, ind.unit);
+  const t3 = new Date(D(d)); t3.setUTCDate(t3.getUTCDate() - 91);
+  const w3 = ser.filter(p => p[0] >= ymd(t3)).map(p => p[1]);
+  const hi = w3.length > 2 && x >= Math.max(...w3), lo = w3.length > 2 && x <= Math.min(...w3);
+  const el = document.createElement("article");
+  el.className = "card"; el.dataset.id = ind.id;
+  el.innerHTML = `
+    <div class="top"><div class="name">${ind.name}</div><div class="freq">${ind.freq} · ${md(d)}</div></div>
+    <div class="val">${fmtVal(x, ind.unit)}<small>${unitLabel(ind.unit)}</small></div>
+    <div class="chg">
+      <span class="chip">${l1} 대비 <b class="${c1.cls}">${c1.t}</b></span>
+      <span class="chip">${l2} 대비 <b class="${c2.cls}">${c2.t}</b></span>
+      ${hi ? '<span class="badge">3개월 최고</span>' : ""}${lo ? '<span class="badge">3개월 최저</span>' : ""}
+    </div>
+    <div class="chart" role="img" aria-label="${ind.name} 추이 그래프"></div>
+    <details><summary>숫자 표로 보기</summary>${tableView(ser, ind.unit)}</details>`;
+  return el;
+}
+
+function tableView(ser, unit) {
+  const last = ser.slice(-12).reverse();
+  return `<table><tr><th>날짜</th><th>값</th><th>전 값 대비</th></tr>` + last.map((p, i) => {
+    const prev = last[i + 1]; const c = fmtChg(prev ? p[1] - prev[1] : null, unit);
+    return `<tr><td>${p[0]}</td><td>${fmtVal(p[1], unit)}</td><td>${c.t}</td></tr>`;
+  }).join("") + `</table>`;
+}
+
+function drawAll() { document.querySelectorAll(".card").forEach(drawCard); }
+
+function drawCard(el) {
+  const ind = state.conf.indicators.find(i => i.id === el.dataset.id);
+  const ser = state.series[ind.id];
+  const box = el.querySelector(".chart");
+  const W = Math.max(box.clientWidth, 240), H = 150, pl = 44, pr = 10, pt = 18, pb = 22;
+  const lastD = D(ser[ser.length - 1][0]);
+  const start = new Date(lastD); start.setUTCDate(start.getUTCDate() - state.days);
+  let pts = ser.filter(p => D(p[0]) >= start);
+  if (pts.length < 6) pts = ser.slice(-6);               // 분기·월간 지표는 최소 6개 점
+  const x0 = D(pts[0][0]).getTime(), x1 = lastD.getTime();
+  const refs = (REF_LINES[ind.id] || []);
+  let ys = pts.map(p => p[1]).concat(refs.map(r => r.y).filter(y => {
+    const mn = Math.min(...pts.map(p => p[1])), mx = Math.max(...pts.map(p => p[1])); return y >= mn - (mx - mn) * 0.5 && y <= mx + (mx - mn) * 0.5;
+  }));
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const pad = (y1 - y0) * 0.12; y0 -= pad; y1 += pad;
+  const X = t => pl + (x1 === x0 ? 0.5 : (t - x0) / (x1 - x0)) * (W - pl - pr);
+  const Y = v => pt + (1 - (v - y0) / (y1 - y0)) * (H - pt - pb);
+  const ticks = niceTicks(y0, y1, 3);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" aria-hidden="true">`;
+  for (const t of ticks) s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)" stroke-width="1"/><text x="${pl - 6}" y="${Y(t) + 3.5}" text-anchor="end">${tickFmt(t, ind.unit)}</text>`;
+  for (const r of refs) if (r.y > y0 && r.y < y1) s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke="var(--text-secondary)" stroke-dasharray="3 3" stroke-width="1"/><text x="${W - pr}" y="${Y(r.y) - 3}" text-anchor="end">${r.label}</text>`;
+  // 1주 전·1달 전 표시
+  const marks = periods(ind).map(([n, lab]) => [back(ser, n), lab]).filter(([p], i, arr) => p && D(p[0]).getTime() >= x0 && arr.findIndex(([q]) => q && q[0] === p[0]) === i);
+  for (const [p, lab] of marks) {
+    const px = X(D(p[0]).getTime());
+    s += `<line x1="${px}" x2="${px}" y1="${pt - 4}" y2="${H - pb}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="2 3"/>`;
+    s += `<text x="${px}" y="${pt - 7}" text-anchor="middle">${lab}</text>`;
+  }
+  // 선
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${X(D(p[0]).getTime()).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  s += `<path d="${path}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (pts.length <= 16) for (const p of pts) s += `<circle cx="${X(D(p[0]).getTime())}" cy="${Y(p[1])}" r="3" fill="var(--series-1)"/>`;
+  for (const [p] of marks) s += `<circle cx="${X(D(p[0]).getTime())}" cy="${Y(p[1])}" r="4.5" fill="var(--surface-1)" stroke="var(--text-secondary)" stroke-width="2"/>`;
+  const lp = pts[pts.length - 1];
+  s += `<circle cx="${X(lastD.getTime())}" cy="${Y(lp[1])}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  // x축 날짜
+  const xt = [pts[0][0], pts[Math.floor(pts.length / 2)][0], lp[0]];
+  xt.forEach((d, i) => s += `<text x="${X(D(d).getTime())}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${md(d)}</text>`);
+  // 마우스·터치 선
+  s += `<line class="cross" x1="0" x2="0" y1="${pt}" y2="${H - pb}" stroke="var(--text-primary)" stroke-width="1" opacity="0"/>`;
+  s += `<rect x="${pl}" y="0" width="${W - pl - pr}" height="${H}" fill="transparent" style="cursor:crosshair"/></svg>`;
+  box.innerHTML = s;
+  const svg = box.querySelector("svg"), cross = svg.querySelector(".cross"), tip = document.getElementById("tip");
+  const move = ev => {
+    const r = svg.getBoundingClientRect();
+    const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+    const t = x0 + (cx - pl) / (W - pl - pr) * (x1 - x0);
+    let best = pts[0]; for (const p of pts) if (Math.abs(D(p[0]).getTime() - t) < Math.abs(D(best[0]).getTime() - t)) best = p;
+    const px = X(D(best[0]).getTime());
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 0.5);
+    tip.style.display = "block";
+    tip.textContent = `${best[0]}  ${fmtVal(best[1], ind.unit)}${ind.unit === "pt" ? "" : " " + unitLabel(ind.unit)}`;
+    tip.style.left = (r.left + window.scrollX + px * r.width / W) + "px";
+    tip.style.top = (r.top + window.scrollY + Y(best[1]) * r.height / H) + "px";
+  };
+  const out = () => { cross.setAttribute("opacity", 0); tip.style.display = "none"; };
+  svg.addEventListener("mousemove", move); svg.addEventListener("touchmove", move, { passive: true });
+  svg.addEventListener("touchstart", move, { passive: true });
+  svg.addEventListener("mouseleave", out); svg.addEventListener("touchend", out);
+}
+
+function niceTicks(a, b, n) {
+  const step0 = (b - a) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => s >= step0) || step0;
+  const out = []; for (let t = Math.ceil(a / step) * step; t <= b + 1e-9; t += step) out.push(+t.toFixed(10));
+  return out;
+}
+function tickFmt(t, unit) {
+  if (Math.abs(t) >= 1000) return t.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
+  if (unit === "%" || unit === "%p") return t.toFixed(2);
+  return +t.toFixed(2) + "";
+}
+
+async function main() {
+  try {
+    const bust = "?t=" + Date.now();
+    const [conf, raw, hist, today] = await Promise.all([
+      fetch("indicators.json" + bust).then(r => r.json()),
+      fetch("data/raw.csv" + bust).then(r => r.text()),
+      fetch("data/history.csv" + bust).then(r => r.text()),
+      fetch("data/today.json" + bust).then(r => r.json()),
+    ]);
+    state.conf = conf;
+    for (const [d, id, v] of parseCSV(raw).slice(1)) { if (!id) continue; (state.series[id] ||= []).push([d, +v]); }
+    for (const k in state.series) state.series[k].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    document.getElementById("asof").textContent = `판정 기준일 ${today.asof} · 한국 시간 평일 07:30 자동 갱신`;
+    renderToday(today);
+    renderTimeline(parseCSV(hist));
+    renderLayers();
+    if (location.hash) setTimeout(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(), 100);
+  } catch (e) {
+    document.getElementById("asof").innerHTML = `<span class="err">데이터를 불러오지 못했어요: ${e.message}</span>`;
+  }
+}
+
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  state.days = +b.dataset.days; drawAll();
+}));
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 150); });
+
+const memo = document.getElementById("memo"), saved = document.getElementById("memo-saved");
+memo.value = localStorage.getItem("macro-memo") || "";
+memo.addEventListener("input", () => { localStorage.setItem("macro-memo", memo.value); saved.textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR"); });
+
+main();
+</script>
+</body>
+</html>

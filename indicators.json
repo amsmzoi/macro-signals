@@ -30,7 +30,7 @@
     {"id": "USDKRW", "name": "원/달러", "layer": "달러", "freq": "일", "source": "yahoo", "src": "KRW=X", "unit": "원", "scale": 1},
 
     {"id": "NFCI", "name": "시카고연은 금융여건(NFCI)", "layer": "은행·실물", "freq": "주(금)", "source": "fred", "src": "NFCI", "unit": "pt", "scale": 1},
-    {"id": "SLOOS", "name": "SLOOS 대기업 대출기준", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "DRTSCILM", "unit": "%", "scale": 1},
+    {"id": "SLOOS", "name": "SLOOS 대출기준 (강화−완화 은행 비율)", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "DRTSCILM", "unit": "순%", "scale": 1},
     {"id": "CRE_DQ", "name": "상업용 부동산 연체율", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "DRCRELEXFACBS", "unit": "%", "scale": 1},
     {"id": "PROFIT", "name": "기업 이익(이자 완충)", "layer": "은행·실물", "freq": "분기", "source": "fred", "src": "A053RC1Q027SBEA", "unit": "B$", "scale": 1},
 
