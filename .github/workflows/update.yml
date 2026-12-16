@@ -27,6 +27,8 @@ jobs:
           python-version: "3.12"
 
       - name: 지표 받기
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python fetch.py
 
       - name: 신호 판정
