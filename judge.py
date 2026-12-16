@@ -341,14 +341,18 @@ def main():
     (DATA / "card.md").write_text(text + "\n", encoding="utf-8")
     with (DATA / "dashboard.csv").open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["기준일", asof, "", "", "", "", "", "", ""])
+        # 시트가 날짜·"1/5"를 숫자로 바꾸지 않게 글자로 적는다
+        wk = "월화수목금토일"
+        sd = lambda d: f"{d} ({wk[date.fromisoformat(d).weekday()]})"
+        sv = lambda v: (lambda a, b: f"{a}개 / {b}개")(*v.split("/")) if isinstance(v, str) and "/" in v else v
+        w.writerow(["기준일", sd(asof), "", "", "", "", "", "", ""])
         for k, v in public.items():
-            w.writerow(["신호", k, v, "", "", "", "", "", ""])
+            w.writerow(["신호", k, sv(v), "", "", "", "", "", ""])
         w.writerow([])
         cols = ["층", "지표", "날짜", "값", "단위", "1주", "1개월", "3개월 고점", "3개월 저점"]
         w.writerow(cols)
         for r in rows:
-            w.writerow([r[c] for c in cols])
+            w.writerow([sd(r[c]) if c == "날짜" else r[c] for c in cols])
     today = {
         "asof": asof,
         "signals": public,
